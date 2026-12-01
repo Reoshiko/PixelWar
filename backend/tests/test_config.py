@@ -5,12 +5,13 @@ from app.config import Settings
 
 
 def settings(**overrides):
-    return Settings(
-        database_url="postgresql+asyncpg://localhost/test",
-        redis_url="redis://localhost/0",
-        session_secret="test-secret",
-        **overrides,
-    )
+    values = {
+        "database_url": "postgresql+asyncpg://localhost/test",
+        "redis_url": "redis://localhost/0",
+        "session_secret": "test-secret",
+    }
+    values.update(overrides)
+    return Settings(**values)
 
 
 def test_defaults():
@@ -27,3 +28,8 @@ def test_invalid_positive_settings(field):
 
 def test_secrets_are_redacted():
     assert "test-secret" not in repr(settings())
+
+
+def test_production_requires_long_session_secret():
+    with pytest.raises(ValidationError, match="at least 32 characters"):
+        settings(app_env="production", session_secret="short")
