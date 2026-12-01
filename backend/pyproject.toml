@@ -1,0 +1,23 @@
+[project]
+name = "pixelwar-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.115.12",
+    "pydantic-settings==2.9.1",
+    "uvicorn[standard]==0.34.2",
+    "sqlalchemy[asyncio]==2.0.41",
+    "asyncpg==0.30.0",
+    "alembic==1.16.1",
+    "redis==6.2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.5", "pytest-asyncio==1.0.0", "httpx==0.28.1", "ruff==0.11.13"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

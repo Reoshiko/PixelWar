@@ -1,0 +1,1 @@
+"""PixelWar backend application."""
