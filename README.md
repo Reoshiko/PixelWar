@@ -14,7 +14,9 @@ PixelWar — совместное пиксельное полотно 128×128 �
 
 ## Архитектура и стек
 
-Backend — Python 3.12+, FastAPI, Pydantic Settings, SQLAlchemy Async, asyncpg, Alembic, redis-py и Uvicorn. Frontend — React, TypeScript, Vite, HTML Canvas. PostgreSQL — источник постоянных данных; Redis — распределённый cooldown, Pub/Sub и временные heartbeat-ключи. Frontend использует относительные URL `/api/v1/...` и автоматически выбирает `ws`/`wss` для `/ws`.
+Backend — Python 3.12+, FastAPI, Pydantic Settings, SQLAlchemy Async, asyncpg, Alembic, redis-py и Uvicorn. Frontend — React, TypeScript, Vite, HTML Canvas. PostgreSQL — источник постоянных данных; Redis — распределённый cooldown, Pub/Sub и временные heartbeat-ключи.
+
+Frontend обращается к REST API по относительным URL `/api/v1/...`, а WebSocket открывает на `/ws`, используя `ws` для HTTP-страницы и `wss` для HTTPS-страницы. Отдельная `VITE_API_URL` не нужна: браузер использует тот же origin, с которого загружен frontend. Поэтому смена домена не требует пересборки frontend. В dev-режиме Vite проксирует `/api`, `/healthz`, `/readyz` и `/ws` на backend; адрес backend для этой локальной прокси задаётся через `VITE_BACKEND_TARGET`.
 
 ```text
 backend/app/       API, модели, конфигурация и realtime
@@ -55,6 +57,8 @@ Backend слушает `APP_HOST:APP_PORT` (по умолчанию `127.0.0.1:8
 | `PIXEL_COOLDOWN_SECONDS` | Интервал установки пикселя | `5` |
 | `CORS_ORIGINS` | Список разрешённых браузерных origin | `[]` |
 
+`VITE_BACKEND_TARGET` — необязательная переменная только для Vite dev server (по умолчанию `http://127.0.0.1:8000`). Она задаёт адрес backend, куда Vite проксирует локальные запросы. Это не URL API, встраиваемый в frontend: production-клиент продолжает отправлять относительные запросы на свой origin. Если Vite и backend запущены локально на других адресах/портах, установите, например, `VITE_BACKEND_TARGET=http://localhost:8000` перед `npm run dev`.
+
 Не помещайте секреты в Git. В production задайте отдельный длинный `SESSION_SECRET` и включите HTTPS.
 
 ## Локальный запуск
@@ -81,7 +85,9 @@ npm ci
 npm run dev
 ```
 
-Для frontend dev server настройте локальную прокси-передачу `/api` и `/ws` на backend либо раздавайте собранную статику и API за одним origin. Конкретную маршрутизацию инфраструктуры участники реализуют сами.
+Vite dev server уже проксирует `/api`, `/healthz`, `/readyz` и `/ws` на `VITE_BACKEND_TARGET` (по умолчанию `http://127.0.0.1:8000`). Поэтому в локальном режиме страница, REST API и WebSocket работают с одного origin без настройки `VITE_API_URL`.
+
+В развёртывании собранный frontend и backend должны быть доступны через один публичный origin. Маршрутизатор должен направлять пути с префиксом `/api` и `/ws` на backend, а остальные пути — на frontend; для `/ws` необходимо поддерживать WebSocket Upgrade. Префикс `/api` нужно сохранить: backend ожидает, например, `/api/v1/config` и `/api/v1/pixels`. HTTPS на внешнем домене должен пропускать WSS-соединения. Такой маршрут позволяет браузеру использовать относительные URL и cookie сессии без знания адреса backend, имени Service или домена инфраструктуры. Конфигурации маршрутизатора в репозитории не поставляются.
 
 ## API
 
@@ -99,7 +105,7 @@ npm run dev
 - `GET /healthz` — процесс отвечает.
 - `GET /readyz` — проверка PostgreSQL и Redis, `503` при недоступности.
 
-Сессии передаются HttpOnly cookie. Для HTTP и WebSocket нужен общий host, cookie и поддержка WebSocket Upgrade. При TLS браузер соединяется по HTTPS/WSS.
+Сессии передаются HttpOnly cookie. Для HTTP и WebSocket нужен общий origin, cookie и поддержка WebSocket Upgrade. Клиент отправляет REST-запросы на `/api/v1/...`, а WebSocket подключает на `/ws`; клиент автоматически переключается с `ws` на `wss` при HTTPS. При TLS браузер соединяется по HTTPS/WSS.
 
 ## Несколько экземпляров
 
